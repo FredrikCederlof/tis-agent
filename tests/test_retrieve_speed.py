@@ -42,6 +42,23 @@ def test_handbook_question_does_not_use_calendar_fast_path():
     assert not use_calendar_fast_path(temporal)
 
 
+def test_absence_on_a_holiday_does_not_use_calendar_fast_path():
+    temporal = parse_temporal(
+        "How do I report an absence on a school holiday?",
+        today=date(2026, 11, 29),
+    )
+    assert temporal.kind == "none"
+    assert not use_calendar_fast_path(temporal)
+
+
+def test_beyond_the_bell_on_a_holiday_does_not_use_calendar_fast_path():
+    temporal = parse_temporal(
+        "Does Beyond the Bell run on a school holiday?",
+        today=date(2026, 11, 29),
+    )
+    assert not use_calendar_fast_path(temporal)
+
+
 def test_event_date_lookup_does_not_use_calendar_fast_path():
     temporal = TemporalQuery(
         kind="event_date_lookup",
