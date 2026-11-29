@@ -105,6 +105,46 @@ def test_procedural_when_is_not_temporal():
     assert parsed.kind == "none"
 
 
+def test_absence_on_a_school_holiday_is_not_today():
+    """A procedure that mentions a holiday must not be answered as the weekend."""
+    parsed = parse_temporal(
+        "How do I report an absence on a school holiday?",
+        today=date(2026, 11, 29),
+    )
+    assert parsed.kind == "none"
+    assert parsed.schedule_intent == "none"
+    assert parsed.date_range is None
+
+
+def test_beyond_the_bell_on_a_school_holiday_is_not_today():
+    parsed = parse_temporal(
+        "Does Beyond the Bell run on a school holiday?",
+        today=date(2026, 11, 29),
+    )
+    assert parsed.kind == "none"
+    assert parsed.schedule_intent == "none"
+    assert parsed.date_range is None
+
+
+def test_bus_on_a_school_holiday_is_not_today():
+    parsed = parse_temporal(
+        "Does the school bus run on a school holiday?",
+        today=date(2026, 11, 29),
+    )
+    assert parsed.kind == "none"
+    assert parsed.schedule_intent == "none"
+
+
+def test_absence_on_a_no_student_day_is_not_a_closure_list():
+    parsed = parse_temporal(
+        "How do I report an absence on a no student day?",
+        today=date(2026, 11, 29),
+    )
+    assert parsed.kind == "none"
+    assert parsed.schedule_intent == "none"
+    assert parsed.date_range is None
+
+
 def test_rewrite_includes_iso_date():
     parsed = _q("What's happening tomorrow?")
     queries = retrieval_queries(parsed)

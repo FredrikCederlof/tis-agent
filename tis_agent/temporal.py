@@ -462,9 +462,56 @@ def is_empty_schedule_question(question: str) -> bool:
     return bool(_EMPTY_SCHEDULE_RE.search(question or ""))
 
 
+# "Is it school on Friday?" / "Do we have a break on March 7?"
+_ATTENDANCE_QUESTION_RE = re.compile(
+    r"(?i)(?:"
+    r"\bis\s+it\s+(?:a\s+)?school\b|"
+    r"\bis\s+school\s+(?:on|open|closed|tomorrow|today)\b|"
+    r"\bdo\s+(?:we|kids|children|students)\s+have\s+(?:school|a\s+school\s+break|school\s+break)\b|"
+    r"\bdo\s+(?:we|kids|children|students)\s+have\s+(?:a\s+)?(?:break|holiday|vacation|lov)\b|"
+    r"\bis\s+(?:there\s+)?(?:a\s+)?(?:school\s+)?(?:break|holiday|vacation|lov)\b|"
+    r"\bare\s+(?:kids|children|students)\s+(?:off|in\s+school)\b|"
+    r"\bär\s+det\s+(?:skola|lov)\b|"
+    r"\bhar\s+(?:vi|barnen)\s+(?:skola|lov)\b"
+    r")"
+)
+
+# A procedure or programme question that only mentions a closure.
+# "school holiday" inside these must not become "is school in session today?".
+_DOCUMENT_TOPIC_RE = re.compile(
+    r"(?i)(?:"
+    r"\bhow\s+(?:do|to|can|should|does|did)\b|"
+    r"\bwhat(?:'s|\s+is)\s+the\s+(?:rule|procedure|process)\b|"
+    r"\breport(?:ing)?\s+(?:an?\s+)?absence\b|"
+    r"\babsences?\b|"
+    r"\bbeyond\s+the\s+bell\b|\bbeyond\s+bell\b|\bbtb\b|"
+    r"\bpick[\s-]?up\b|"
+    r"\bschool\s+bus(?:es)?\b|"
+    r"\bwho\s+(?:is|teaches|do)\b|"
+    r"\be-?mails?\b|"
+    r"\bphone\s+numbers?\b"
+    r")"
+)
+
+
+def is_attendance_question(question: str) -> bool:
+    """True when the parent is asking whether students are in school."""
+    return bool(_ATTENDANCE_QUESTION_RE.search(question or ""))
+
+
+def is_document_topic_question(question: str) -> bool:
+    """True when the parent is asking for a rule, contact, or programme."""
+    return bool(_DOCUMENT_TOPIC_RE.search(question or ""))
+
+
 def detect_schedule_intent(question: str) -> ScheduleIntent:
     # Prefer single-day school/break questions over list intents when a concrete
     # day is named ("school break on March 7" should not become a month list).
+    # A procedure that merely mentions a holiday is not an attendance check:
+    # "How do I report an absence on a school holiday?" must not be answered
+    # with whether today is a school day.
+    if is_document_topic_question(question) and not is_attendance_question(question):
+        return "none"
     if is_school_day_question(question):
         return "is_school_day"
     if is_list_no_school_days_question(question):
