@@ -20,21 +20,20 @@ type DocumentRow = {
 
 export function SyncPanel({
   documents,
-  apiUrl,
-  syncSecret,
+  configured,
 }: {
   documents: DocumentRow[];
-  apiUrl: string;
-  syncSecret: string;
+  /** Server knows whether Railway is configured. The sync secret is not sent here. */
+  configured: boolean;
 }) {
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<SyncResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function runWebSync() {
-    if (!apiUrl || !syncSecret) {
+    if (!configured) {
       setError(
-        "Sync is not configured. Set NEXT_PUBLIC_TINA_API_URL and ADMIN_SYNC_SECRET in admin/.env.local, then restart the admin server.",
+        "Sync is not configured. Set NEXT_PUBLIC_TINA_API_URL and ADMIN_SYNC_SECRET on the server, then restart.",
       );
       return;
     }
@@ -42,10 +41,7 @@ export function SyncPanel({
     setError(null);
     setResults(null);
     try {
-      const response = await fetch(`${apiUrl.replace(/\/$/, "")}/admin/sync/web`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${syncSecret}` },
-      });
+      const response = await fetch("/api/sync/web", { method: "POST" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(body.detail || `Sync failed (${response.status})`);

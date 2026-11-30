@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { KnowledgeEditor } from "@/components/knowledge-editor";
 import { adminNameMap } from "@/lib/chat-presentation";
 import { OTHER, categoryLabel } from "@/lib/knowledge-hub";
+import { tinaApiConfigured } from "@/lib/tina-api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -51,8 +52,7 @@ export default async function NewKnowledgePage({
         origin={fromId ? "inbox" : "manual"}
         originInteractionId={fromId || null}
         userEmail={user.email || ""}
-        apiUrl={process.env.NEXT_PUBLIC_TINA_API_URL || ""}
-        syncSecret={(process.env.ADMIN_SYNC_SECRET || "").trim()}
+        configured={tinaApiConfigured()}
         backHref={fromId ? "/inbox" : "/knowledge"}
         categories={categories}
         nameByEmail={adminNameMap(profiles || [])}

@@ -196,8 +196,7 @@ export function KnowledgeEditor({
   origin,
   originInteractionId,
   userEmail,
-  apiUrl,
-  syncSecret,
+  configured,
   backHref = "/knowledge",
   categories = [],
   nameByEmail = {},
@@ -208,8 +207,8 @@ export function KnowledgeEditor({
   origin: "manual" | "inbox";
   originInteractionId?: string | null;
   userEmail: string;
-  apiUrl: string;
-  syncSecret: string;
+  /** Server knows whether Railway is configured. The sync secret is not sent here. */
+  configured: boolean;
   backHref?: string;
   categories?: string[];
   nameByEmail?: Record<string, string>;
@@ -254,7 +253,6 @@ export function KnowledgeEditor({
   const displayStatus = entry ? effectiveKnowledgeStatus(entry) : status;
   const archived = displayStatus === "archived";
   const reviewOverdue = entry ? isReviewOverdue(entry) : false;
-  const configured = Boolean(apiUrl && syncSecret);
   const relatedHits = useMemo(
     () => (related || []).filter((hit) => (hit.similarity ?? 0) >= RELATED_WARN_AT),
     [related],
@@ -282,11 +280,8 @@ export function KnowledgeEditor({
     }
     setCheckingRelated(true);
     try {
-      const url = new URL(`${apiUrl.replace(/\/$/, "")}/admin/knowledge/related`);
-      url.searchParams.set("q", primaryQuestion.trim());
-      const response = await fetch(url.toString(), {
-        headers: { Authorization: `Bearer ${syncSecret}` },
-      });
+      const params = new URLSearchParams({ q: primaryQuestion.trim() });
+      const response = await fetch(`/api/knowledge/related?${params.toString()}`);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(body.detail || `Related check failed (${response.status})`);
@@ -304,7 +299,7 @@ export function KnowledgeEditor({
   async function save(nextStatus: KnowledgeStatus) {
     if (!configured) {
       setError(
-        "Knowledge Hub save is not configured. Set NEXT_PUBLIC_TINA_API_URL and ADMIN_SYNC_SECRET.",
+        "Knowledge Hub save is not configured. Set NEXT_PUBLIC_TINA_API_URL and ADMIN_SYNC_SECRET on the server.",
       );
       return;
     }
@@ -340,15 +335,10 @@ export function KnowledgeEditor({
         origin_interaction_id: originInteractionId || undefined,
         updated_by: userEmail,
       };
-      const path = entry
-        ? `${apiUrl.replace(/\/$/, "")}/admin/knowledge/${entry.id}`
-        : `${apiUrl.replace(/\/$/, "")}/admin/knowledge`;
+      const path = entry ? `/api/knowledge/${entry.id}` : "/api/knowledge";
       const response = await fetch(path, {
         method: entry ? "PATCH" : "POST",
-        headers: {
-          Authorization: `Bearer ${syncSecret}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const body = await response.json().catch(() => ({}));
@@ -379,17 +369,11 @@ export function KnowledgeEditor({
     setArchiving(true);
     setError(null);
     try {
-      const response = await fetch(
-        `${apiUrl.replace(/\/$/, "")}/admin/knowledge/${entry.id}/archive`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${syncSecret}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ updated_by: userEmail }),
-        },
-      );
+      const response = await fetch(`/api/knowledge/${entry.id}/archive`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updated_by: userEmail }),
+      });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(body.detail || `Archive failed (${response.status})`);
