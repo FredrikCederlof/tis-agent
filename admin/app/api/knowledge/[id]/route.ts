@@ -1,15 +1,29 @@
 import { NextResponse } from "next/server";
-import { canAccessTinaAdmin, requireApiUser, writeAuditEvent } from "@/lib/authz";
+import { requireApiAdmin, writeAuditEvent } from "@/lib/authz";
 import { createServiceClient } from "@/lib/supabase/service";
+import { proxyTinaAdmin } from "@/lib/tina-admin-proxy";
 
 type Params = { params: { id: string } };
 
-export async function DELETE(_request: Request, { params }: Params) {
-  const auth = await requireApiUser();
-  if (!auth.ok) return auth.response;
-  if (!canAccessTinaAdmin(auth.profile)) {
-    return NextResponse.json({ detail: "Not allowed to delete articles." }, { status: 403 });
+/** Update a Knowledge Hub article. Session stays here; the sync secret does not. */
+export async function PATCH(request: Request, { params }: Params) {
+  const entryId = params.id?.trim();
+  if (!entryId) {
+    return NextResponse.json({ detail: "Article id required." }, { status: 400 });
   }
+  const payload = await request.json().catch(() => null);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json({ detail: "Invalid JSON" }, { status: 400 });
+  }
+  return proxyTinaAdmin(`/admin/knowledge/${encodeURIComponent(entryId)}`, {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const auth = await requireApiAdmin();
+  if (!auth.ok) return auth.response;
 
   const entryId = params.id?.trim();
   if (!entryId) {
