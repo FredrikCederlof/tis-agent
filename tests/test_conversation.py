@@ -57,6 +57,20 @@ def test_rewrite_contact_followup_after_health_office():
     assert "contact" in rewritten.lower()
 
 
+def test_schedule_followup_is_not_a_staff_name_correction():
+    history = [
+        ConversationTurn(
+            question="Who teaches MYP math?",
+            reply="Scott d'Aquin, scottda@tokyois.com",
+        )
+    ]
+    rewritten = rewrite_followup("It's a holiday tomorrow", history)
+    assert rewritten == "It's a holiday tomorrow"
+    assert "Staff List" not in rewritten
+    closed = rewrite_followup("Actually no school Friday", history)
+    assert closed == "Actually no school Friday"
+
+
 def test_rewrite_name_correction_stays_on_the_staff_list():
     history = [
         ConversationTurn(

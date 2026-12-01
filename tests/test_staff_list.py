@@ -3,6 +3,7 @@
 from tis_agent.ask import Evidence, _pin_staff_list
 from tis_agent.staff_list import (
     format_staff_excerpt,
+    is_name_correction,
     is_staff_lookup_question,
     parse_staff_records,
     select_staff_records,
@@ -23,6 +24,14 @@ Leadership,Kristen Pollard,DP Coordinator / G11 HR / DP English,kristenpo@tokyoi
 """
 
 PHE_MYP = "What’s the name of the phe teacher for the middle year program"
+
+
+def test_name_correction_is_a_person_not_a_schedule_note():
+    assert is_name_correction("Its Scott d'Aquin")
+    assert is_name_correction("It's Anna")
+    assert not is_name_correction("It's a holiday tomorrow")
+    assert not is_name_correction("Actually no school Friday")
+    assert not is_name_correction("It's Friday")
 
 
 def test_role_question_is_a_staff_lookup():
