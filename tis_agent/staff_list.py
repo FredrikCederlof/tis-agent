@@ -158,6 +158,70 @@ def is_staff_lookup_question(question: str) -> bool:
     return bool(_STAFF_LOOKUP_RE.search(text))
 
 
+# Words that show up in "It's …" / "Actually …" follow-ups that are not a person's name.
+_NOT_A_PERSON_NAME = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "no",
+        "not",
+        "off",
+        "on",
+        "closed",
+        "close",
+        "holiday",
+        "holidays",
+        "break",
+        "vacation",
+        "school",
+        "skola",
+        "lov",
+        "lovdag",
+        "tomorrow",
+        "today",
+        "tonight",
+        "yesterday",
+        "imorgon",
+        "idag",
+        "igår",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+        "måndag",
+        "tisdag",
+        "onsdag",
+        "torsdag",
+        "fredag",
+        "lördag",
+        "söndag",
+        "kids",
+        "children",
+        "students",
+        "barnen",
+    }
+)
+_PERSON_NAME_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’.-]*")
+
+
+def _looks_like_person_name(body: str) -> bool:
+    """True when every word can be a given name, surname, or surname particle."""
+    words = [word.strip(".,") for word in body.split() if word.strip(".,")]
+    if not 1 <= len(words) <= 4:
+        return False
+    for word in words:
+        token = word.replace("’", "'")
+        if token.lower() in _NOT_A_PERSON_NAME:
+            return False
+        if not _PERSON_NAME_WORD_RE.fullmatch(token):
+            return False
+    return True
+
+
 def is_name_correction(text: str) -> bool:
     """True for a short follow-up that only supplies the right person's name."""
     raw = (text or "").strip()
@@ -166,7 +230,7 @@ def is_name_correction(text: str) -> bool:
     body = _NAME_CORRECTION_RE.sub("", raw).strip()
     if not body or _STAFF_LIST_MENTION_RE.search(body):
         return False
-    return 1 <= len(body.split()) <= 4
+    return _looks_like_person_name(body)
 
 
 def parse_staff_records(text: str) -> list[StaffRecord]:
