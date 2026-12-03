@@ -36,12 +36,22 @@ _STAFF_LOOKUP_RE = re.compile(
     r"\bwho(?:'s| is| teaches)\b|"
     r"\bname of\b|"
     r"\bcontacts?\s+(?:to|for)\b|"
+    r"\b(?:look(?:ing)?\s+for|find|get|give\s+me)\b.{0,48}\bcontacts?\b|"
+    r"\b\w+'?s\s+contacts?\b|"
     r"\b(?:e-?mail|phone|extension)\s+(?:for|of|address)\b|"
     r"\b(?:phe|physical education)\b|"
     r"\b(?:myp|middle years?)\b.{0,48}\bteacher\b|"
     r"\bteacher\b.{0,48}\b(?:myp|pyp|dp|middle years?)\b|"
+    r"\b(?:kindergarten|homeroom)\b.{0,48}\bteacher\b|"
+    r"\bteacher\b.{0,48}\b(?:kindergarten|homeroom)\b|"
+    r"\b(?:what|how)\s+about\b.{0,80}\b(?:teacher|homeroom)\b|"
     r"\b(?:lärare|larare)\b"
     r")"
+)
+_EMAIL_CORRECTION_RE = re.compile(
+    r"(?is)^\s*(?:no,?\s+|that'?s\s+|the\s+)*"
+    r"(?:wrong|incorrect|bad)\s+e-?mail(?:\s+address)?"
+    r"[\s!.?]*$"
 )
 _EMAIL_ASK_RE = re.compile(
     r"(?i)(?:e-?mails?|mailadress|mejladress|mejl|e-?post)"
@@ -167,6 +177,11 @@ def is_name_correction(text: str) -> bool:
     if not body or _STAFF_LIST_MENTION_RE.search(body):
         return False
     return 1 <= len(body.split()) <= 4
+
+
+def is_email_correction(text: str) -> bool:
+    """True when the parent says the previous email answer was wrong."""
+    return bool(_EMAIL_CORRECTION_RE.match((text or "").strip()))
 
 
 def parse_staff_records(text: str) -> list[StaffRecord]:

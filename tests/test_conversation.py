@@ -71,6 +71,33 @@ def test_rewrite_name_correction_stays_on_the_staff_list():
     assert "weekly" in rewritten.lower()
 
 
+def test_rewrite_wrong_email_keeps_the_person_and_staff_list():
+    history = [
+        ConversationTurn(
+            question="What about Claudia kindergarten teacher",
+            reply="Claudia Ackermann ... makotoko@tokyois.com",
+        )
+    ]
+    rewritten = rewrite_followup("That's wrong email", history)
+    assert "Claudia" in rewritten
+    assert "kindergarten" in rewritten.lower()
+    assert "Staff List School" in rewritten
+    assert "weekly" in rewritten.lower()
+
+
+def test_rewrite_what_about_person_stays_on_staff_list():
+    history = [
+        ConversationTurn(
+            question="Try again and give me Claudia’s email",
+            reply="claudiaac@tokyois.com",
+        )
+    ]
+    rewritten = rewrite_followup("What about tomomi", history)
+    assert "tomomi" in rewritten.lower()
+    assert "Staff List School" in rewritten
+    assert "Parent Calendar" not in rewritten
+
+
 def test_rewrite_contact_followup_without_prior_unchanged():
     assert rewrite_followup("Do you got their contacts?", None) == "Do you got their contacts?"
 

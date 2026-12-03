@@ -6,7 +6,11 @@ import re
 from dataclasses import dataclass
 
 from tis_agent.agent_config import DEFAULT_GREETING_MESSAGE
-from tis_agent.staff_list import is_name_correction, is_staff_lookup_question
+from tis_agent.staff_list import (
+    is_email_correction,
+    is_name_correction,
+    is_staff_lookup_question,
+)
 
 _GREETING_RE = re.compile(
     r"(?is)^\s*(?:hi|hii+|hello|hey|yo|good\s+(?:morning|afternoon|evening)|"
@@ -26,6 +30,16 @@ _PORTAL_NUDGE_RE = re.compile(
 )
 _SHORT_DATE_FOLLOWUP_RE = re.compile(
     r"(?is)^\s*(?:what\s+about|and|how\s+about|och|hur\s+är\s+det\s+med)\b"
+)
+_DATEISH_FOLLOWUP_RE = re.compile(
+    r"(?i)\b(?:"
+    r"today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|"
+    r"friday|saturday|sunday|this\s+week|next\s+week|this\s+month|"
+    r"\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?|"
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|"
+    r"nov(?:ember)?|dec(?:ember)?"
+    r")\b"
 )
 # Vague pronoun follow-ups asking for contact details after a prior topic.
 _CONTACT_FOLLOWUP_RE = re.compile(
@@ -76,7 +90,7 @@ def last_substantive_question(history: list[ConversationTurn] | list[dict[str, s
             continue
         if is_greeting_or_thanks(q) or is_confirmation_challenge(q) or is_calendar_portal_nudge(q):
             continue
-        if is_contact_followup(q) or is_name_correction(q):
+        if is_contact_followup(q) or is_name_correction(q) or is_email_correction(q):
             continue
         return q
     return None
@@ -107,7 +121,28 @@ def rewrite_followup(
             "Confirm whether students have school that day."
         )
 
-    if prior and _SHORT_DATE_FOLLOWUP_RE.match(text):
+    if prior and is_email_correction(text):
+        return (
+            f"{prior}\n\n"
+            f"Parent correction: {text}\n"
+            "Look up the name and email in Staff List School only. "
+            "Do not use a weekly update."
+        )
+
+    if (
+        prior
+        and is_staff_lookup_question(prior)
+        and _SHORT_DATE_FOLLOWUP_RE.match(text)
+        and not _DATEISH_FOLLOWUP_RE.search(text)
+    ):
+        return (
+            f"{prior}\n\n"
+            f"Parent follow-up: {text}\n"
+            "Look up the name and email in Staff List School only. "
+            "Do not use a weekly update."
+        )
+
+    if prior and _SHORT_DATE_FOLLOWUP_RE.match(text) and not is_staff_lookup_question(text):
         return (
             f"Regarding the previous question ({prior}): {text}\n"
             "Answer from the TIS Parent Calendar when dates or school days are involved."

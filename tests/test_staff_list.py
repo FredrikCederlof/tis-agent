@@ -29,6 +29,26 @@ def test_role_question_is_a_staff_lookup():
     assert is_staff_lookup_question(PHE_MYP)
     assert is_staff_lookup_question("contacts to Myk Villanueva")
     assert is_staff_lookup_question("email for the school nurse")
+    assert is_staff_lookup_question("What about Claudia kindergarten teacher")
+    assert is_staff_lookup_question("kindergarten A teacher email")
+    assert is_staff_lookup_question("Please look for tomomis contacts")
+    assert is_staff_lookup_question("Can I get tomomis contacts")
+
+
+def test_kindergarten_teacher_name_picks_directory_email():
+    directory = (
+        DIRECTORY
+        + "Lower School Teachers,Claudia Ackermann,Kindergarten A Teacher,"
+        "claudiaac@tokyois.com,,,Staff List - Lower School Teachers.pdf,1\n"
+        "Leadership,Makoto Kosaka,Activities Director,makotoko@tokyois.com,,,"
+        "Staff List - Leadership.pdf,3\n"
+    )
+    records = parse_staff_records(directory)
+    question = "What about Claudia kindergarten teacher"
+    picked, too_broad = select_staff_records(records, question)
+    assert too_broad is False
+    assert [row.name for row in picked] == ["Claudia Ackermann"]
+    assert picked[0].email == "claudiaac@tokyois.com"
 
 
 def test_conferences_and_the_school_switchboard_are_not_staff_lookups():
