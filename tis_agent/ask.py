@@ -1348,6 +1348,11 @@ def answer_question(
             today=today,
         )
     except Exception:
+        logger.exception(
+            "retrieve failed question=%r retrieval=%r",
+            question[:160],
+            retrieval_question[:240],
+        )
         return AnswerResult(
             reply=(
                 "Sorry — I hit a temporary error looking that up. "
@@ -1484,6 +1489,11 @@ def answer_question(
         reply = (completion.choices[0].message.content or "").strip()
         reply = format_whatsapp_reply(reply, has_evidence=True)
     except Exception:
+        logger.exception(
+            "chat completion failed question=%r evidence=%d",
+            question[:160],
+            len(evidence),
+        )
         return AnswerResult(
             reply=(
                 "Sorry — I hit a temporary error looking that up. "

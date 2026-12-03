@@ -36,6 +36,8 @@ _STAFF_LOOKUP_RE = re.compile(
     r"\bwho(?:'s| is| teaches)\b|"
     r"\bname of\b|"
     r"\bcontacts?\s+(?:to|for)\b|"
+    r"\b(?:look(?:ing)?\s+for|find|get|give\s+me)\b.{0,48}\bcontacts?\b|"
+    r"\b\w+'?s\s+contacts?\b|"
     r"\b(?:e-?mail|phone|extension)\s+(?:for|of|address)\b|"
     r"\b(?:phe|physical education)\b|"
     r"\b(?:myp|middle years?)\b.{0,48}\bteacher\b|"

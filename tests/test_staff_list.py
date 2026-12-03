@@ -31,6 +31,8 @@ def test_role_question_is_a_staff_lookup():
     assert is_staff_lookup_question("email for the school nurse")
     assert is_staff_lookup_question("What about Claudia kindergarten teacher")
     assert is_staff_lookup_question("kindergarten A teacher email")
+    assert is_staff_lookup_question("Please look for tomomis contacts")
+    assert is_staff_lookup_question("Can I get tomomis contacts")
 
 
 def test_kindergarten_teacher_name_picks_directory_email():
