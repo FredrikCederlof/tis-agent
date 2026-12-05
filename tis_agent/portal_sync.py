@@ -30,6 +30,10 @@ class PortalCredentialsMissing(PortalLoginError):
     """Raised when TIS_PORTAL_USERNAME / TIS_PORTAL_PASSWORD are not set."""
 
 
+class PortalFetchError(PortalLoginError):
+    """Raised when the crawl could not download any portal page."""
+
+
 def get_portal_credentials() -> tuple[str, str]:
     username = os.getenv("TIS_PORTAL_USERNAME", "").strip()
     password = os.getenv("TIS_PORTAL_PASSWORD", "").strip()
@@ -186,6 +190,7 @@ def crawl_portal_section(
     queue = [start_url]
     seen: set[str] = set()
     sections: list[str] = []
+    fetched_ok = 0
 
     while queue and len(seen) < max_pages:
         url = queue.pop(0)
@@ -200,6 +205,7 @@ def crawl_portal_section(
             logger.exception("Failed to fetch portal page %s", url)
             continue
 
+        fetched_ok += 1
         html = response.text
         if _is_login_page(html):
             raise PortalLoginError(f"Session expired or denied access to {url}")
@@ -219,13 +225,19 @@ def crawl_portal_section(
             if link not in seen and link not in queue:
                 queue.append(link)
 
+    if fetched_ok == 0:
+        # Do not invent an empty bulletin. Sync would ingest it and delete the live copy.
+        raise PortalFetchError(
+            f"Could not fetch any portal pages starting at {start_url}"
+        )
+
     combined = "\n\n".join(sections).strip()
     if not combined:
         combined = (
             "TIS Times (Parent Portal)\n"
             "No recent articles were found during this sync.\n"
         )
-    return combined, len(seen)
+    return combined, fetched_ok
 
 
 def fetch_portal_section_text(
@@ -237,7 +249,7 @@ def fetch_portal_section_text(
     username: str | None = None,
     password: str | None = None,
 ) -> tuple[str, int]:
-    """Log in and crawl a portal section; returns combined text and page count."""
+    """Log in and crawl a portal section; returns combined text and pages fetched."""
     user, pwd = (
         (username, password)
         if username is not None and password is not None
