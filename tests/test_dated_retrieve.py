@@ -132,4 +132,9 @@ def test_bulletin_with_todays_date_is_kept_without_calendar() -> None:
 
 def test_school_start_question_is_detected() -> None:
     assert is_school_start_question("What time does school start?")
+    assert is_school_start_question("What time do we have school?")
+    assert is_school_start_question("What time does the school day start?")
+    assert is_school_start_question("When does the school day end?")
+    assert is_school_start_question("How long is the school day?")
     assert not is_school_start_question("What time is Hope and Dreams?")
+    assert not is_school_start_question("Is it a school day tomorrow?")

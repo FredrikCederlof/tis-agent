@@ -42,6 +42,16 @@ def test_handbook_question_does_not_use_calendar_fast_path():
     assert not use_calendar_fast_path(temporal)
 
 
+def test_school_day_hours_do_not_use_calendar_fast_path():
+    temporal = parse_temporal(
+        "What time does the school day start?",
+        today=date(2026, 12, 6),  # Sunday
+    )
+    assert temporal.kind == "none"
+    assert temporal.schedule_intent == "none"
+    assert not use_calendar_fast_path(temporal)
+
+
 def test_event_date_lookup_does_not_use_calendar_fast_path():
     temporal = TemporalQuery(
         kind="event_date_lookup",

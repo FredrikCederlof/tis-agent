@@ -73,6 +73,10 @@ _ROTATION_DAY_RE = re.compile(r"^day\s*[1-6]$", re.IGNORECASE)
 
 _SCHOOL_START_RE = re.compile(
     r"(?i)\b(?:what time does school start|when does school start|school start time|"
+    r"what time (?:do|does) (?:we|kids|children|students) have school|"
+    r"what time does the school day (?:start|begin|end|finish)|"
+    r"when does the school day (?:start|begin|end|finish)|"
+    r"how long is (?:a|the) school day|"
     r"när börjar skolan|vad dags börjar skolan)\b"
 )
 

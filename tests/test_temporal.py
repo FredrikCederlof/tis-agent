@@ -105,6 +105,33 @@ def test_procedural_when_is_not_temporal():
     assert parsed.kind == "none"
 
 
+def test_school_day_hours_are_not_an_attendance_check():
+    """A timetable question must not be answered as whether today is a school day."""
+    for question in (
+        "What time does the school day start?",
+        "What time do we have school?",
+        "How long is the school day?",
+        "When does the school day end?",
+        "What does a typical school day look like?",
+    ):
+        parsed = _q(question)
+        assert parsed.kind == "none", question
+        assert parsed.schedule_intent == "none", question
+        assert parsed.date_range is None, question
+
+
+def test_school_day_attendance_questions_stay_on_the_day():
+    parsed = _q("Is it a school day tomorrow?")
+    assert parsed.schedule_intent == "is_school_day"
+    assert parsed.date_range is not None
+    assert parsed.date_range.start == date(2026, 8, 29)
+
+    parsed = _q("Do we have school on Friday?")
+    assert parsed.schedule_intent == "is_school_day"
+    assert parsed.date_range is not None
+    assert parsed.date_range.start == date(2026, 8, 28)
+
+
 def test_rewrite_includes_iso_date():
     parsed = _q("What's happening tomorrow?")
     queries = retrieval_queries(parsed)
