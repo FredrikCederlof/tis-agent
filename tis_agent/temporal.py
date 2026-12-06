@@ -447,8 +447,29 @@ def is_whats_on_question(question: str) -> bool:
     return bool(_WHATS_ON_RE.search(question or ""))
 
 
+# "What time does the school day start?" contains "school day", and
+# "What time do we have school?" contains "do we have school". Those ask for
+# hours or length, not whether students are in session. The attendance fast
+# path would answer "no school, it's the weekend" (or "school as usual") and
+# never look up the timetable.
+_SCHOOL_DAY_DETAIL_RE = re.compile(
+    r"(?i)(?:"
+    r"\bwhat\s+time\b|"
+    r"\bwhen\s+(?:does|do|did)\b|"
+    r"\bhow\s+long\b|"
+    r"\bwhat\s+(?:does|is)\s+(?:a|the)\s+(?:normal\s+|typical\s+|usual\s+)?school\s+day\b|"
+    r"\b(?:start|end)\s+time\b|"
+    r"\bschool\s+hours\b|"
+    r"\bschool\s+day\s+(?:start|starts|end|ends|begin|begins|finish|finishes|look)\b"
+    r")"
+)
+
+
 def is_school_day_question(question: str) -> bool:
-    return bool(_IS_SCHOOL_DAY_RE.search(question or ""))
+    text = question or ""
+    if _SCHOOL_DAY_DETAIL_RE.search(text):
+        return False
+    return bool(_IS_SCHOOL_DAY_RE.search(text))
 
 
 def is_list_no_school_days_question(question: str) -> bool:
