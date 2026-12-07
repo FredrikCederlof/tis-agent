@@ -213,23 +213,24 @@ def ingest_bytes(
         [chunk.content for chunk in chunks],
     )
 
-    doc = (
-        supabase.table("documents")
-        .insert(
-            {
-                "title": title,
-                "source_type": source_type,
-                "source_path": Path(storage_path).name,
-                "language": language,
-                "drive_file_id": drive_file_id,
-                "drive_modified_time": modified_iso,
-                "storage_path": storage_path,
-                "content_hash": digest,
-                "mime_type": mime_type,
-            }
-        )
-        .execute()
-    )
+    row = {
+        "title": title,
+        "source_type": source_type,
+        "source_path": Path(storage_path).name,
+        "language": language,
+        "drive_file_id": drive_file_id,
+        "drive_modified_time": modified_iso,
+        "storage_path": storage_path,
+        "content_hash": digest,
+        "mime_type": mime_type,
+    }
+    # Replacing a row deletes it first. Copy the admin access flag or a
+    # restricted health/fee document becomes parents_only and is retrieved again.
+    access_class = (existing_row or {}).get("access_class")
+    if access_class:
+        row["access_class"] = access_class
+
+    doc = supabase.table("documents").insert(row).execute()
     document_id = doc.data[0]["id"]
 
     rows = [
