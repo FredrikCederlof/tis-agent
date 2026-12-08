@@ -746,10 +746,15 @@ def format_schedule_reply(
     evidence: list[Evidence],
     temporal: TemporalQuery,
     language: str,
+    *,
+    today: date | None = None,
 ) -> str:
     """Deterministic calendar answer — no LLM round-trip."""
     rng = temporal.date_range
     assert rng is not None
+    # "Today" only when the asked day is today. A single other day (tomorrow,
+    # next Friday) used to reuse the today heading.
+    asked_today = rng.start == rng.end and rng.start == (today or tokyo_today())
     calendar_items = [
         item
         for item in evidence
@@ -771,7 +776,7 @@ def format_schedule_reply(
 
     if not unique:
         if language == "sv":
-            if rng.start == rng.end:
+            if asked_today:
                 return (
                     f"Inget särskilt på föräldrakalendern idag, {label}.\n\n"
                     f"{source}"
@@ -780,7 +785,7 @@ def format_schedule_reply(
                 f"Inget särskilt på föräldrakalendern {label}.\n\n"
                 f"{source}"
             )
-        if rng.start == rng.end:
+        if asked_today:
             return (
                 f"Nothing special on the parent calendar for today, {label}.\n\n"
                 f"{source}"
@@ -794,13 +799,13 @@ def format_schedule_reply(
     if language == "sv":
         heading = (
             f"Så här ser idag ut ({label}):"
-            if rng.start == rng.end
+            if asked_today
             else f"Så här ser {label} ut:"
         )
     else:
         heading = (
             f"Here's what's on today ({label}):"
-            if rng.start == rng.end
+            if asked_today
             else f"Here's what's on for {label}:"
         )
     return f"{heading}\n\n{bullets}\n\n{source}"
@@ -1396,7 +1401,7 @@ def answer_question(
             and not has_non_calendar_context(evidence)
         ):
             reply = format_whatsapp_reply(
-                format_schedule_reply(evidence, temporal, language),
+                format_schedule_reply(evidence, temporal, language, today=today),
                 has_evidence=True,
             )
             if "TIS Parent Calendar" not in titles:

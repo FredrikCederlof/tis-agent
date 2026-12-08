@@ -263,8 +263,8 @@ def test_tis_times_empty_window_is_not_today_evidence():
 
 def test_empty_calendar_is_a_real_today_answer():
     temporal = _q("Hi. Is there anything special happening at school today?")
-    reply = format_schedule_reply([], temporal, "en")
-    assert "Nothing special on the parent calendar" in reply
+    reply = format_schedule_reply([], temporal, "en", today=TODAY)
+    assert "Nothing special on the parent calendar for today" in reply
     assert "Friday" in reply
     assert "28" in reply
     assert "TIS Parent Calendar" in reply
@@ -297,10 +297,43 @@ def test_schedule_reply_lists_todays_events():
             end_date=date(2026, 8, 28),
         ),
     ]
-    reply = format_schedule_reply(events, temporal, "en")
+    reply = format_schedule_reply(events, temporal, "en", today=TODAY)
     assert "Hopes and Dreams" in reply
     assert "Assembly (08:30)" in reply
     assert "Here's what's on today" in reply
+
+
+def test_schedule_reply_does_not_call_another_day_today():
+    """A tomorrow question must not be answered as if it were today."""
+    temporal = _q("What's happening tomorrow?")
+    assert temporal.date_range is not None
+    assert temporal.date_range.start == date(2026, 8, 29)
+    events = [
+        Evidence(
+            content="Event: Winter concert\nStarts: 2026-08-29 (all day)",
+            section_title="Winter concert",
+            page_start=1,
+            page_end=1,
+            document_title="TIS Parent Calendar",
+            similarity=0.99,
+            source_type="calendar",
+            start_date=date(2026, 8, 29),
+            end_date=date(2026, 8, 29),
+        ),
+    ]
+    reply = format_schedule_reply(events, temporal, "en", today=TODAY)
+    assert "Winter concert" in reply
+    assert "Here's what's on for" in reply
+    assert "August 29" in reply
+    assert "today" not in reply.lower()
+
+    empty = format_schedule_reply([], temporal, "en", today=TODAY)
+    assert "for today" not in empty.lower()
+    assert "August 29" in empty
+
+    swedish = format_schedule_reply(events, temporal, "sv", today=TODAY)
+    assert "idag" not in swedish.lower()
+    assert "Winter concert" in swedish
 
 
 def test_calendar_ranks_above_portal_for_date_questions():
