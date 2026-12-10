@@ -229,6 +229,31 @@ def _normalize(text: str) -> str:
     return " ".join(cleaned.split())
 
 
+# A greeting in front of an identity question ("hi who are you") is still that
+# question. A real school question that merely starts with the same words is not.
+_FIXED_LEAD_IN = frozenset({"hi", "hello", "hey", "hej", "ok", "okay", "please", "pls"})
+
+
+def _question_matches_pattern(question: str, pattern: str) -> bool:
+    """True when the question is the pattern, not a longer question that contains it.
+
+    Substring matching made "what are you supposed to do about an absence?"
+    hit the "what are you" identity reply and skip document lookup.
+    """
+    if not pattern:
+        return False
+    if question == pattern:
+        return True
+    q_parts = question.split()
+    p_parts = pattern.split()
+    if not p_parts or len(q_parts) <= len(p_parts):
+        return False
+    if q_parts[-len(p_parts) :] != p_parts:
+        return False
+    lead = q_parts[: -len(p_parts)]
+    return len(lead) <= 2 and all(word in _FIXED_LEAD_IN for word in lead)
+
+
 def load_agent_config(settings: Settings | None = None) -> AgentConfig:
     """Return cached Tina config, loading from Supabase when stale."""
     global _cache, _cache_loaded_at
@@ -326,6 +351,6 @@ def match_fixed_answer(
         if not rule.enabled:
             continue
         for pattern in rule.patterns:
-            if _normalize(pattern) in normalized:
+            if _question_matches_pattern(normalized, _normalize(pattern)):
                 return rule.key, rule.reply
     return None
