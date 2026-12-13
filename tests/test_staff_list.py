@@ -81,6 +81,33 @@ def test_swedish_math_email_picks_the_math_scott_not_the_science_scott():
     assert picked[0].email == "scottda@tokyois.com"
 
 
+def test_surname_alone_does_not_return_a_different_person():
+    records = parse_staff_records(
+        DIRECTORY
+        + "Upper School Teachers,Claudia Jones,G8 English Teacher,claudiajo@tokyois.com,,,\n"
+        + "Upper School Teachers,Claudine Smith,G8 Science Teacher,claudinesm@tokyois.com,,,\n"
+    )
+    picked, too_broad = select_staff_records(records, "email for Bob Erwin")
+    assert too_broad is False
+    assert picked == []
+
+    picked, too_broad = select_staff_records(records, "What's Claudia Smith's email?")
+    assert too_broad is False
+    assert picked == []
+
+    picked, _too_broad = select_staff_records(records, "email for Claudia")
+    assert [row.name for row in picked] == ["Claudia Jones"]
+    assert picked[0].email == "claudiajo@tokyois.com"
+
+    picked, _too_broad = select_staff_records(records, "email for Chrissy Erwin")
+    assert [row.email for row in picked] == ["christineer@tokyois.com"]
+    picked, _too_broad = select_staff_records(records, "can you send Chrissy Erwin's email address")
+    assert [row.email for row in picked] == ["christineer@tokyois.com"]
+    picked, too_broad = select_staff_records(records, "email for bob erwin")
+    assert too_broad is False
+    assert picked == []
+
+
 def test_name_correction_prefers_the_surname():
     records = parse_staff_records(DIRECTORY)
     picked, _too_broad = select_staff_records(records, "Its Scott d'Aquin")
