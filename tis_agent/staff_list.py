@@ -60,6 +60,35 @@ _EMAIL_RE = re.compile(
 )
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’-]{2,}")
 
+# Contact-question words. They are not part of a person's name, so they must
+# not block a directory hit ("send me Chrissy Erwin's email address").
+_NAME_QUERY_NOISE = frozenset(
+    {
+        "send",
+        "sending",
+        "address",
+        "addresses",
+        "number",
+        "numbers",
+        "could",
+        "would",
+        "give",
+        "need",
+        "want",
+        "tell",
+        "share",
+        "message",
+        "reach",
+        "call",
+        "calling",
+        "ask",
+        "asking",
+        "mailadress",
+        "mejladress",
+        "mailaddress",
+    }
+)
+
 _STOPWORDS = frozenset(
     {
         "what",
@@ -299,6 +328,52 @@ def _subject_match(row: StaffRecord, question: str) -> bool:
     return subject in row.title.lower()
 
 
+def _strip_possessive(token: str) -> str:
+    for suffix in ("'s", "’s"):
+        if token.endswith(suffix) and len(token) > len(suffix):
+            return token[: -len(suffix)]
+    return token
+
+
+def _within_one_edit(left: str, right: str) -> bool:
+    """True when two name parts differ by one insertion, deletion, or substitution."""
+    if left == right:
+        return True
+    if abs(len(left) - len(right)) > 1:
+        return False
+    if len(left) > len(right):
+        left, right = right, left
+    if len(left) == len(right):
+        return sum(a != b for a, b in zip(left, right)) == 1
+    skipped = False
+    i = 0
+    for char in right:
+        if i < len(left) and left[i] == char:
+            i += 1
+            continue
+        if skipped:
+            return False
+        skipped = True
+    return True
+
+
+def _part_match_points(token: str, part: str, *, is_last: bool) -> int:
+    exact = token == part
+    # One-character typos only. A shared 6-letter prefix (Claudia / Claudine)
+    # is a different person and must not count.
+    fuzzy = (
+        not exact
+        and len(token) >= 6
+        and len(part) >= 6
+        and _within_one_edit(token, part)
+    )
+    if not exact and not fuzzy:
+        return 0
+    if is_last:
+        return 3 if exact else 2
+    return 1
+
+
 def _name_score(row: StaffRecord, question: str) -> int:
     tokens = [_normalize_apostrophe(token) for token in _query_tokens(question)]
     parts = [
@@ -306,15 +381,24 @@ def _name_score(row: StaffRecord, question: str) -> int:
         for part in re.split(r"\s+", row.name)
         if part
     ]
+    if not tokens or not parts:
+        return 0
     score = 0
     for token in tokens:
+        best = 0
         for index, part in enumerate(parts):
-            matched = token == part or (
-                len(token) >= 6 and len(part) >= 6 and token[:6] == part[:6]
+            points = _part_match_points(
+                token,
+                part,
+                is_last=index == len(parts) - 1 and len(parts) > 1,
             )
-            if not matched:
-                continue
-            score += 3 if index == len(parts) - 1 and len(parts) > 1 else 1
+            if points > best:
+                best = points
+        # Every name in the question has to fit this row. "Bob Erwin" must
+        # not inherit Chrissy Erwin's email just because the surname matches.
+        if best == 0:
+            return 0
+        score += best
     return score
 
 
@@ -338,8 +422,13 @@ def _title_word_match(row: StaffRecord, question: str) -> bool:
 def _query_tokens(question: str) -> list[str]:
     tokens: list[str] = []
     for match in _WORD_RE.finditer(question or ""):
-        word = match.group(0).lower().replace("’", "'")
-        if word in _STOPWORDS or _SUBJECT_RE.fullmatch(word):
+        word = _strip_possessive(match.group(0).lower().replace("’", "'"))
+        if (
+            not word
+            or word in _STOPWORDS
+            or word in _NAME_QUERY_NOISE
+            or _SUBJECT_RE.fullmatch(word)
+        ):
             continue
         tokens.append(word)
     return tokens
