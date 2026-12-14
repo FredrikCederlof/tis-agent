@@ -474,6 +474,32 @@ def detect_schedule_intent(question: str) -> ScheduleIntent:
     return "none"
 
 
+# Procedure questions often name "today" or a weekday in passing. Anchoring
+# those to the calendar drops undated handbook and policy excerpts.
+_PROCEDURE_CUE_RE = re.compile(
+    r"(?i)\b(?:"
+    r"how\s+(?:do|can|should|to)|"
+    r"who\s+(?:do|should|can)\s+i|"
+    r"where\s+(?:do|can|should)\s+i|"
+    r"what(?:'s|\s+is)\s+the\s+(?:policy|rule|procedure|process)|"
+    r"report(?:ing)?(?:\s+\w+){0,2}\s+absence|"
+    r"absences?|absent|excusal|"
+    r"sick|"
+    r"e-?mails?|"
+    r"passwords?|log\s*in|"
+    r"fees?|tuition|uniform|"
+    r"beyond\s+the\s+bell|"
+    r"permissions?|consent|"
+    r"bus(?:es)?"
+    r")\b"
+)
+
+
+def _is_procedure_question(text: str) -> bool:
+    """True for how-to / policy asks that must keep undated documents."""
+    return bool(_PROCEDURE_CUE_RE.search(text or ""))
+
+
 def parse_temporal(question: str, *, today: date | None = None) -> TemporalQuery:
     """Detect temporal intent and resolve it against the Tokyo school calendar."""
     today = today or tokyo_today()
@@ -483,6 +509,10 @@ def parse_temporal(question: str, *, today: date | None = None) -> TemporalQuery
 
     intent = detect_schedule_intent(original)
     date_range = _match_relative(original, today)
+    # "How do I report an absence today?" is not a calendar question. A date
+    # anchor would keep today's events and drop the undated absence policy.
+    if date_range is not None and intent == "none" and _is_procedure_question(original):
+        date_range = None
 
     # School-day / no-school list questions need a date range; default sensibly.
     if date_range is None and intent == "is_school_day":

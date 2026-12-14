@@ -42,6 +42,12 @@ def test_handbook_question_does_not_use_calendar_fast_path():
     assert not use_calendar_fast_path(temporal)
 
 
+def test_absence_today_does_not_use_calendar_fast_path():
+    temporal = parse_temporal("How do I report an absence today?", today=date(2026, 8, 30))
+    assert temporal.kind == "none"
+    assert not use_calendar_fast_path(temporal)
+
+
 def test_event_date_lookup_does_not_use_calendar_fast_path():
     temporal = TemporalQuery(
         kind="event_date_lookup",

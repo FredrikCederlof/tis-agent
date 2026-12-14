@@ -105,6 +105,52 @@ def test_procedural_when_is_not_temporal():
     assert parsed.kind == "none"
 
 
+def test_absence_today_is_not_a_calendar_lookup():
+    """A passing 'today' must not drop the undated absence policy."""
+    parsed = _q("How do I report an absence today?")
+    assert parsed.kind == "none"
+    assert parsed.date_range is None
+    handbook = Evidence(
+        content="If your child is going to be absent, submit an attendance excusal on Toddle.",
+        section_title="Attendance",
+        page_start=1,
+        page_end=1,
+        document_title="Community Handbook 2026-2027",
+        similarity=0.7,
+        source_type="handbook",
+    )
+    assert _is_temporally_relevant(handbook, parsed)
+
+
+def test_sick_this_morning_is_not_a_calendar_lookup():
+    parsed = _q("My child is sick this morning. How do I report the absence?")
+    assert parsed.kind == "none"
+    assert parsed.date_range is None
+
+
+def test_absence_on_friday_is_not_a_calendar_lookup():
+    parsed = _q("How do I report an absence on Friday?")
+    assert parsed.kind == "none"
+    assert parsed.date_range is None
+
+
+def test_bus_time_today_is_not_a_calendar_lookup():
+    parsed = _q("What time does the bus leave today?")
+    assert parsed.kind == "none"
+
+
+def test_schedule_questions_with_today_stay_date_anchored():
+    happening = _q("What's happening today?")
+    assert happening.kind == "date_anchored"
+    assert happening.date_range is not None
+    assert happening.date_range.start == TODAY
+    school = _q("Is it school today?")
+    assert school.kind == "date_anchored"
+    assert school.schedule_intent == "is_school_day"
+    assert school.date_range is not None
+    assert school.date_range.start == TODAY
+
+
 def test_rewrite_includes_iso_date():
     parsed = _q("What's happening tomorrow?")
     queries = retrieval_queries(parsed)
