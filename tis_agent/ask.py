@@ -1185,8 +1185,11 @@ def retrieve(
             len(selected),
             time.perf_counter() - started,
         )
+        # Keep every overlapping calendar row. A month such as January 2027 has
+        # more than 12 non-rotation events; cutting to 12 dropped Winter Break
+        # and no-student days from the days-off reply.
         return Retrieval(
-            evidence=_apply_topic_pins(settings, question, selected[: max(match_count, 12)]),
+            evidence=_apply_topic_pins(settings, question, selected),
             date_lookup_ok=calendar_ok or date_ok,
             used_vector=False,
         )
@@ -1241,7 +1244,7 @@ def retrieve(
         time.perf_counter() - started,
     )
     return Retrieval(
-        evidence=_apply_topic_pins(settings, question, selected[: max(match_count, 12)]),
+        evidence=_apply_topic_pins(settings, question, selected),
         date_lookup_ok=calendar_ok or date_ok,
         used_vector=True,
     )
