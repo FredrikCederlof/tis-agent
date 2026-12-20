@@ -412,6 +412,24 @@ _IS_SCHOOL_DAY_RE = re.compile(
     r")\b"
 )
 
+# Named calendar events. An undated attendance question about one of these
+# must look up the event, not answer whether today is a school day.
+_NAMED_SCHOOL_EVENT_RE = re.compile(
+    r"(?i)\b(?:"
+    r"sports\s+day|"
+    r"field\s+day|"
+    r"picture\s+day|"
+    r"concert|"
+    r"open\s+house|"
+    r"hopes?\s*(?:and|&)\s*dreams|"
+    r"orientation|"
+    r"back\s+to\s+school|"
+    r"no\s+number\s+day|"
+    r"graduation|"
+    r"assembly"
+    r")\b"
+)
+
 _LIST_NO_SCHOOL_RE = re.compile(
     r"(?i)\b(?:"
     r"student[- ]?free|"
@@ -483,6 +501,21 @@ def parse_temporal(question: str, *, today: date | None = None) -> TemporalQuery
 
     intent = detect_schedule_intent(original)
     date_range = _match_relative(original, today)
+
+    # "Are students off on Sports Day?" matches the day-check detector. With no
+    # written day, filling in today answers about this weekend or this weekday
+    # and never looks up the named event.
+    if (
+        intent == "is_school_day"
+        and date_range is None
+        and _NAMED_SCHOOL_EVENT_RE.search(original)
+    ):
+        return TemporalQuery(
+            kind="event_date_lookup",
+            original=original,
+            label="event date",
+            schedule_intent="none",
+        )
 
     # School-day / no-school list questions need a date range; default sensibly.
     if date_range is None and intent == "is_school_day":
