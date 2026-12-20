@@ -51,6 +51,15 @@ def test_event_date_lookup_does_not_use_calendar_fast_path():
     assert not use_calendar_fast_path(temporal)
 
 
+def test_named_event_attendance_skips_the_school_day_fast_path():
+    temporal = parse_temporal(
+        "Are students off on Sports Day?",
+        today=date(2026, 12, 20),
+    )
+    assert temporal.kind == "event_date_lookup"
+    assert not use_calendar_fast_path(temporal)
+
+
 def test_vector_retrieve_starts_with_one_query_and_skips_expand_when_strong():
     settings = MagicMock()
     settings.embedding_model = "text-embedding-3-small"

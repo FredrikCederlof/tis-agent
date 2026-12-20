@@ -100,6 +100,40 @@ def test_when_is_named_event():
     assert parsed.date_range is None
 
 
+def test_named_event_attendance_is_not_today():
+    """An undated Sports Day / Picture Day check must not become 'is school today'."""
+    for question in (
+        "Are students off on Sports Day?",
+        "Do kids have school on Picture Day?",
+        "Is it school on Sports Day?",
+        "Do we have school on Sports Day?",
+        "Are children in school during the concert?",
+    ):
+        parsed = parse_temporal(question, today=date(2026, 12, 20))
+        assert parsed.kind == "event_date_lookup", question
+        assert parsed.date_range is None, question
+        assert parsed.schedule_intent == "none", question
+
+
+def test_named_event_on_a_written_date_stays_a_school_day_check():
+    parsed = parse_temporal(
+        "Do we have school on Sports Day on October 10?",
+        today=date(2026, 9, 1),
+    )
+    assert parsed.kind == "date_anchored"
+    assert parsed.schedule_intent == "is_school_day"
+    assert parsed.date_range is not None
+    assert parsed.date_range.start == date(2026, 10, 10)
+
+
+def test_undated_are_students_off_still_checks_today():
+    parsed = parse_temporal("Are students off?", today=date(2026, 12, 20))
+    assert parsed.kind == "date_anchored"
+    assert parsed.schedule_intent == "is_school_day"
+    assert parsed.date_range is not None
+    assert parsed.date_range.start == date(2026, 12, 20)
+
+
 def test_procedural_when_is_not_temporal():
     parsed = _q("When should I report an absence?")
     assert parsed.kind == "none"
