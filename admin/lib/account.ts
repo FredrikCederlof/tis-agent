@@ -88,6 +88,14 @@ export function validatePassword(password: string): { ok: true } | { ok: false; 
   return { ok: true };
 }
 
+/**
+ * Account password changes always re-check the current password.
+ * The browser must not be able to skip that check with a client flag.
+ */
+export function accountPasswordChangeRequiresCurrent(): boolean {
+  return true;
+}
+
 export function validatePasswordChange(args: {
   currentPassword: string;
   newPassword: string;
