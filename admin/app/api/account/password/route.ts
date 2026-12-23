@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient as createBrowserLikeClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { validatePasswordChange } from "@/lib/account";
+import {
+  accountPasswordChangeRequiresCurrent,
+  validatePasswordChange,
+} from "@/lib/account";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -16,7 +19,9 @@ export async function POST(request: Request) {
   const currentPassword = String(body?.current_password || "");
   const newPassword = String(body?.new_password || "");
   const confirmPassword = String(body?.confirm_password || "");
-  const requireCurrent = Boolean(body?.require_current ?? true);
+  // Ignore body.require_current: a signed-in session is not enough to skip
+  // the current-password check. Magic-link users can keep signing in that way.
+  const requireCurrent = accountPasswordChangeRequiresCurrent();
 
   const validated = validatePasswordChange({
     currentPassword,

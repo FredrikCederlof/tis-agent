@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  accountPasswordChangeRequiresCurrent,
   avatarInitial,
   displayFirstName,
   isAdminRole,
@@ -54,6 +55,19 @@ describe("password validation", () => {
     assert.equal(validatePassword("short1").ok, false);
     assert.equal(validatePassword("longenough").ok, false);
     assert.equal(validatePassword("longenough1").ok, true);
+  });
+
+  it("always requires the current password for an account change", () => {
+    assert.equal(accountPasswordChangeRequiresCurrent(), true);
+    assert.equal(
+      validatePasswordChange({
+        currentPassword: "",
+        newPassword: "Password1",
+        confirmPassword: "Password1",
+        requireCurrent: accountPasswordChangeRequiresCurrent(),
+      }).ok,
+      false,
+    );
   });
 
   it("requires match and optional current password", () => {

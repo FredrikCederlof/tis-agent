@@ -120,7 +120,6 @@ export function AccountSettingsForm({
           current_password: currentPassword,
           new_password: newPassword,
           confirm_password: confirmPassword,
-          require_current: Boolean(currentPassword),
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -275,12 +274,13 @@ export function AccountSettingsForm({
               id="current_password"
               type="password"
               autoComplete="current-password"
+              required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
             <p className="hint">
-              If you only use magic-link sign-in and have never set a password, leave this
-              blank to create one.
+              Enter your current password to change it. If you only use magic-link
+              sign-in, keep using that instead of setting a password here.
             </p>
           </div>
           <div>
