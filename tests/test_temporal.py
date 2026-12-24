@@ -87,6 +87,36 @@ def test_absolute_date():
     assert parsed.date_range.start == date(2026, 9, 17)
 
 
+def test_written_date_wins_over_today_or_tomorrow():
+    """'Tell me today' is reply timing, not the school day being asked about."""
+    asked = parse_temporal(
+        "Is it school on September 17? Please confirm today.",
+        today=TODAY,
+    )
+    assert asked.kind == "date_anchored"
+    assert asked.schedule_intent == "is_school_day"
+    assert asked.date_range.start == date(2026, 9, 17)
+    assert asked.date_range.end == date(2026, 9, 17)
+
+    happening = parse_temporal(
+        "What's happening on September 17? I need to plan today.",
+        today=TODAY,
+    )
+    assert happening.date_range.start == date(2026, 9, 17)
+
+    tomorrow_wording = parse_temporal(
+        "Do we have school on September 17? I will check again tomorrow.",
+        today=TODAY,
+    )
+    assert tomorrow_wording.date_range.start == date(2026, 9, 17)
+
+    swedish = parse_temporal(
+        "Har vi skola den 17 September? Svara idag.",
+        today=TODAY,
+    )
+    assert swedish.date_range.start == date(2026, 9, 17)
+
+
 def test_in_two_weeks_is_that_school_week():
     parsed = _q("Anything in two weeks?")
     # today + 14 days = 11 Sep 2026 (Friday) → that Mon–Fri
