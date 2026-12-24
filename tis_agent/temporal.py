@@ -314,9 +314,9 @@ def _month_name_range(text: str, today: date) -> DateRange | None:
     return _month_range(year, month)
 
 
-def _match_relative(text: str, today: date) -> DateRange | None:
+def _relative_day_range(text: str, today: date) -> DateRange | None:
+    """Resolve today / tomorrow / yesterday when the question has no written date."""
     lower = text.lower()
-
     if re.search(r"\b(day after tomorrow|i övermorgon|övermorgon)\b", lower):
         return DateRange(today + timedelta(days=2), today + timedelta(days=2))
     if re.search(r"\b(today|tonight|this morning|this afternoon|this evening|idag)\b", lower):
@@ -325,6 +325,19 @@ def _match_relative(text: str, today: date) -> DateRange | None:
         return DateRange(today + timedelta(days=1), today + timedelta(days=1))
     if re.search(r"\b(yesterday|igår|i går)\b", lower):
         return DateRange(today - timedelta(days=1), today - timedelta(days=1))
+    return None
+
+
+def _match_relative(text: str, today: date) -> DateRange | None:
+    lower = text.lower()
+    explicit = parse_absolute_range(text, today=today)
+    relative_day = _relative_day_range(text, today)
+    # Parents often write "tell me today if we have school on January 12".
+    # The written date is the day they asked about; "today" is only the reply timing.
+    if explicit is not None and relative_day is not None:
+        return explicit
+    if relative_day is not None:
+        return relative_day
 
     if re.search(r"\b(next weekend|nästa helg)\b", lower):
         return _weekend(today, next_weekend=True)
