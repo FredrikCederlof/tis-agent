@@ -230,13 +230,32 @@ def _safe_date(year: int, month: int, day: int) -> date | None:
         return None
 
 
+def _previous_month_start(today: date) -> date:
+    """First day of the previous calendar month, wrapping January to December."""
+    if today.month == 1:
+        return date(today.year - 1, 12, 1)
+    return date(today.year, today.month - 1, 1)
+
+
 def _year_for_month_day(today: date, month: int, day: int) -> int:
-    candidate = _safe_date(today.year, month, day)
-    if candidate is None:
-        return today.year
-    if candidate < today - timedelta(days=14):
-        return today.year + 1
-    return today.year
+    """Pick the year for an undated month/day.
+
+    Keep the current month, the previous month, and upcoming dates. A December
+    question asked in January still means the December that just ended, not
+    December of the new year.
+    """
+    lookback = _previous_month_start(today)
+    best: tuple[int, int, int] | None = None
+    for year in (today.year - 1, today.year, today.year + 1):
+        candidate = _safe_date(year, month, day)
+        if candidate is None or candidate < lookback:
+            continue
+        distance = abs((candidate - today).days)
+        future_rank = 0 if candidate >= today else 1
+        key = (distance, future_rank, year)
+        if best is None or key < best:
+            best = key
+    return best[2] if best is not None else today.year
 
 
 def extract_dates_from_text(text: str, *, today: date | None = None) -> list[date]:
@@ -305,13 +324,32 @@ def _month_name_range(text: str, today: date) -> DateRange | None:
         return None
     month = _MONTHS[match.group(1).lower()]
     year_raw = match.group(2) if match.lastindex and match.lastindex >= 2 else None
-    year = int(year_raw) if year_raw else today.year
-    if not year_raw and month < today.month - 1:
-        year = today.year + 1
+    year = int(year_raw) if year_raw else _year_for_named_month(today, month)
     specific = extract_dates_from_text(text, today=today)
     if any(d.month == month and d.year == year for d in specific):
         return None
     return _month_range(year, month)
+
+
+def _year_for_named_month(today: date, month: int) -> int:
+    """Year for 'in December' / 'in June' without a written year."""
+    lookback = _previous_month_start(today)
+    best: tuple[int, int, int] | None = None
+    for year in (today.year - 1, today.year, today.year + 1):
+        rng = _month_range(year, month)
+        if rng.end < lookback:
+            continue
+        if rng.contains(today):
+            distance = 0
+        elif today < rng.start:
+            distance = (rng.start - today).days
+        else:
+            distance = (today - rng.end).days
+        future_rank = 0 if rng.end >= today else 1
+        key = (distance, future_rank, year)
+        if best is None or key < best:
+            best = key
+    return best[2] if best is not None else today.year
 
 
 def _match_relative(text: str, today: date) -> DateRange | None:

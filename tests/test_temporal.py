@@ -87,6 +87,37 @@ def test_absolute_date():
     assert parsed.date_range.start == date(2026, 9, 17)
 
 
+def test_undated_december_day_stays_in_recent_december():
+    # 18 days earlier is still this December, not December next year.
+    parsed = parse_temporal("What's on December 10?", today=date(2026, 12, 28))
+    assert parsed.date_range.start == date(2026, 12, 10)
+    assert parsed.date_range.end == date(2026, 12, 10)
+
+
+def test_undated_december_day_in_january_is_last_december():
+    parsed = parse_temporal("Is it school on December 18?", today=date(2027, 1, 5))
+    assert parsed.kind == "date_anchored"
+    assert parsed.date_range.start == date(2026, 12, 18)
+    assert parsed.schedule_intent == "is_school_day"
+
+
+def test_undated_january_day_in_december_is_next_january():
+    parsed = parse_temporal("What's on January 12?", today=date(2026, 12, 28))
+    assert parsed.date_range.start == date(2027, 1, 12)
+
+
+def test_named_month_in_january_keeps_december_that_just_ended():
+    parsed = parse_temporal("What's on in December?", today=date(2027, 1, 5))
+    assert parsed.date_range.start == date(2026, 12, 1)
+    assert parsed.date_range.end == date(2026, 12, 31)
+
+
+def test_named_june_in_august_rolls_to_next_year():
+    parsed = parse_temporal("What's happening in June?", today=date(2026, 8, 28))
+    assert parsed.date_range.start == date(2027, 6, 1)
+    assert parsed.date_range.end == date(2027, 6, 30)
+
+
 def test_in_two_weeks_is_that_school_week():
     parsed = _q("Anything in two weeks?")
     # today + 14 days = 11 Sep 2026 (Friday) → that Mon–Fri
