@@ -28,6 +28,27 @@ def test_pd_day_is_no_student():
     assert impact.students_in_session is False
 
 
+def test_school_closed_is_no_student():
+    impact = classify_calendar_event("SCHOOL CLOSED")
+    assert impact.day_kind == DAY_KIND_NO_STUDENT
+    assert impact.students_in_session is False
+
+    weather = classify_calendar_event(
+        "SCHOOL CLOSED",
+        "We have made the decision to close campus and cancel classes for all day tomorrow.",
+    )
+    assert weather.students_in_session is False
+
+
+def test_cancelled_trip_and_noon_dismissal_stay_in_session():
+    trip = classify_calendar_event("CANCELLED Kindergarten Field Trip to Niko Niko Park")
+    assert trip.students_in_session is True
+    noon = classify_calendar_event("Close at Noon")
+    assert noon.students_in_session is True
+    last_day = classify_calendar_event("Last School Day ( dismissal)")
+    assert last_day.students_in_session is True
+
+
 def test_japanese_holiday_is_holiday():
     impact = classify_calendar_event("School Holiday (Japanese Holiday)")
     assert impact.day_kind == DAY_KIND_HOLIDAY
@@ -127,6 +148,33 @@ def test_is_school_day_weekend():
     assert temporal.date_range.start == date(2026, 8, 29)
     reply = format_is_school_day_reply([], temporal, "en")
     assert "weekend" in reply.lower()
+
+
+def test_is_school_day_school_closed():
+    temporal = parse_temporal("Is it school on the 7th of September?", today=TODAY)
+    assert temporal.schedule_intent == "is_school_day"
+    evidence = [
+        Evidence(
+            content=(
+                "Event: SCHOOL CLOSED\n"
+                "Details: close campus and cancel classes for all day tomorrow.\n"
+                "Day kind: special_event\n"
+                "Students in session: yes"
+            ),
+            section_title="SCHOOL CLOSED",
+            page_start=1,
+            page_end=1,
+            document_title="TIS Parent Calendar",
+            similarity=0.99,
+            source_type="calendar",
+            start_date=date(2026, 9, 7),
+            end_date=date(2026, 9, 7),
+            event_type=DAY_KIND_SPECIAL,
+        )
+    ]
+    reply = format_is_school_day_reply(evidence, temporal, "en")
+    assert reply.startswith("No school on")
+    assert "Yes —" not in reply
 
 
 def test_is_school_day_pd():

@@ -23,6 +23,18 @@ _NO_STUDENT_RE = re.compile(
     r"staff\s+(?:only|pd|professional)"
     r")\b"
 )
+# Full-day closures. Keep "Close at Noon" and cancelled field trips in session.
+_CLOSURE_RE = re.compile(
+    r"(?i)\b(?:"
+    r"school\s+closed|"
+    r"campus\s+closed|"
+    r"closed\s+campus|"
+    r"close\s+campus|"
+    r"campus\s+close|"
+    r"cancel(?:l?ed)?\s+classes|"
+    r"classes\s+(?:are\s+)?cancel(?:l?ed)?"
+    r")\b"
+)
 _HOLIDAY_RE = re.compile(
     r"(?i)\b(?:"
     r"school\s+holiday|"
@@ -70,7 +82,11 @@ def classify_calendar_event(summary: str, description: str = "") -> DayImpact:
 
     if re.search(r"(?i)students in session:\s*no\b", blob):
         return DayImpact(DAY_KIND_NO_STUDENT, False)
-    if re.search(r"(?i)students in session:\s*yes\b", blob) and not _NO_STUDENT_RE.search(blob):
+    if (
+        re.search(r"(?i)students in session:\s*yes\b", blob)
+        and not _NO_STUDENT_RE.search(blob)
+        and not _CLOSURE_RE.search(blob)
+    ):
         if _ROTATION_RE.fullmatch(re.sub(r"\s+", " ", title_only)):
             return DayImpact(DAY_KIND_ROTATION, True)
         return DayImpact(DAY_KIND_SPECIAL, True)
@@ -78,8 +94,8 @@ def classify_calendar_event(summary: str, description: str = "") -> DayImpact:
     if _ROTATION_RE.fullmatch(re.sub(r"\s+", " ", title_only)):
         return DayImpact(DAY_KIND_ROTATION, True)
 
-    # Explicit no-student / PD wins even if "No Number Day" appears elsewhere.
-    if _NO_STUDENT_RE.search(blob):
+    # Explicit no-student / PD / campus closure wins even if "No Number Day" appears elsewhere.
+    if _NO_STUDENT_RE.search(blob) or _CLOSURE_RE.search(blob):
         return DayImpact(DAY_KIND_NO_STUDENT, False)
 
     if _HOLIDAY_RE.search(blob):
@@ -133,7 +149,12 @@ def impact_from_evidence_text(
     content: str,
     event_type: str | None = None,
 ) -> DayImpact:
+    title = section_title or ""
+    blob = f"{title}\n{content or ''}"
+    # Stored special_event labels can predate a closure rule; trust the title.
+    if _CLOSURE_RE.search(blob):
+        return DayImpact(DAY_KIND_NO_STUDENT, False)
     typed = impact_from_event_type(event_type)
     if typed is not None and event_type in students_off_kinds() | {DAY_KIND_ROTATION, DAY_KIND_SPECIAL}:
         return typed
-    return classify_calendar_event(section_title or "", content or "")
+    return classify_calendar_event(title, content or "")
