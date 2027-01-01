@@ -122,6 +122,38 @@ def test_walks_nested_folders_once() -> None:
     assert [item.id for item in found] == ["inner", "shared"]
 
 
+def test_unchanged_file_without_chunks_is_downloaded_again() -> None:
+    client = FakeDrive(
+        {ROOT: [_item(UNCHANGED, "Handbook.pdf", "application/pdf", PDF_TIME)]},
+        blobs={UNCHANGED: b"%PDF-rebuild"},
+    )
+    calls: list[str] = []
+
+    def sync_file(*_args, **kwargs):
+        calls.append(kwargs["drive_file_id"])
+        return _synced(kwargs["drive_file_id"], chunks=3)
+
+    summary = sync_drive_folder(
+        _settings(),
+        client,
+        ROOT,
+        load_index=lambda _settings: {
+            UNCHANGED: StoredDriveFile(
+                modified_time=STORED_PDF_TIME,
+                source_type="handbook",
+                has_chunks=False,
+            )
+        },
+        sync_file=sync_file,
+        touch_modified=lambda *_args: None,
+    )
+    assert client.downloads == [UNCHANGED]
+    assert calls == [UNCHANGED]
+    assert summary.skipped == 0
+    assert summary.revectorized == 1
+    assert summary.failed == 0
+
+
 def test_unchanged_file_is_not_downloaded_or_ingested() -> None:
     client = FakeDrive(
         {ROOT: [_item(UNCHANGED, "Handbook.pdf", "application/pdf", PDF_TIME)]},

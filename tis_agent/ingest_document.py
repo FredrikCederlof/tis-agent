@@ -129,6 +129,28 @@ def _chunk_row(document_id: str, chunk: Chunk, embedding: list[float]) -> dict:
 _DATE_COLUMNS = ("start_date", "end_date", "event_type")
 
 
+def _chunk_count(supabase, document_id: str) -> int | None:
+    """Return stored chunk rows for a document, or None if the count query failed."""
+    try:
+        response = (
+            supabase.table("chunks")
+            .select("id", count="exact", head=True)
+            .eq("document_id", document_id)
+            .execute()
+        )
+    except Exception:
+        return None
+    return int(response.count or 0)
+
+
+def _document_has_chunks(supabase, document_id: str) -> bool:
+    """True when the document is searchable, or when chunk presence cannot be checked."""
+    count = _chunk_count(supabase, document_id)
+    if count is None:
+        return True
+    return count > 0
+
+
 def _insert_chunk_rows(supabase, rows: list[dict]) -> None:
     try:
         for start in range(0, len(rows), 50):
@@ -195,7 +217,7 @@ def ingest_bytes(
 
     if existing_row:
         same_hash = existing_row.get("content_hash") == digest
-        if same_hash:
+        if same_hash and _document_has_chunks(supabase, existing_row["id"]):
             return IngestResult(
                 document_id=existing_row["id"],
                 title=title,
@@ -232,11 +254,20 @@ def ingest_bytes(
     )
     document_id = doc.data[0]["id"]
 
-    rows = [
-        _chunk_row(document_id, chunk, embedding)
-        for chunk, embedding in zip(chunks, embeddings, strict=True)
-    ]
-    _insert_chunk_rows(supabase, rows)
+    try:
+        rows = [
+            _chunk_row(document_id, chunk, embedding)
+            for chunk, embedding in zip(chunks, embeddings, strict=True)
+        ]
+        _insert_chunk_rows(supabase, rows)
+    except Exception:
+        # A document row without chunks is invisible to retrieval, and the next
+        # unchanged sync would skip it. Drop the incomplete row so a retry rebuilds.
+        try:
+            supabase.table("documents").delete().eq("id", document_id).execute()
+        except Exception:
+            pass
+        raise
 
     return IngestResult(
         document_id=document_id,

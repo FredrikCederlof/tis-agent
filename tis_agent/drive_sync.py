@@ -54,6 +54,7 @@ class DriveItem:
 class StoredDriveFile:
     modified_time: str | None
     source_type: str | None
+    has_chunks: bool = True
 
 
 class DriveClient(Protocol):
@@ -170,15 +171,42 @@ def walk_files(client: DriveClient, root_folder_id: str) -> list[DriveItem]:
     return files
 
 
+def _document_ids_with_chunks(supabase) -> set[str] | None:
+    """Document ids that have at least one chunk. None if the lookup failed."""
+    found: set[str] = set()
+    start = 0
+    page_size = 1000
+    try:
+        while True:
+            response = (
+                supabase.table("chunks")
+                .select("document_id")
+                .range(start, start + page_size - 1)
+                .execute()
+            )
+            rows = response.data or []
+            for row in rows:
+                document_id = row.get("document_id")
+                if document_id:
+                    found.add(str(document_id))
+            if len(rows) < page_size:
+                break
+            start += page_size
+    except Exception:
+        return None
+    return found
+
+
 def load_drive_index(settings: Settings) -> dict[str, StoredDriveFile]:
     supabase = make_supabase(settings)
     index: dict[str, StoredDriveFile] = {}
+    document_ids: dict[str, str] = {}
     start = 0
     page_size = 1000
     while True:
         response = (
             supabase.table("documents")
-            .select("drive_file_id, drive_modified_time, source_type")
+            .select("id, drive_file_id, drive_modified_time, source_type")
             .range(start, start + page_size - 1)
             .execute()
         )
@@ -187,14 +215,28 @@ def load_drive_index(settings: Settings) -> dict[str, StoredDriveFile]:
             file_id = row.get("drive_file_id")
             if not file_id:
                 continue
+            document_id = str(row.get("id") or "")
             index[str(file_id)] = StoredDriveFile(
                 modified_time=row.get("drive_modified_time"),
                 source_type=row.get("source_type"),
             )
+            if document_id:
+                document_ids[str(file_id)] = document_id
         if len(rows) < page_size:
             break
         start += page_size
-    return index
+
+    chunked = _document_ids_with_chunks(supabase)
+    if chunked is None:
+        return index
+    return {
+        file_id: StoredDriveFile(
+            modified_time=stored.modified_time,
+            source_type=stored.source_type,
+            has_chunks=document_ids.get(file_id, "") in chunked,
+        )
+        for file_id, stored in index.items()
+    }
 
 
 def _touch_modified_time(settings: Settings, drive_file_id: str, modified_time: str) -> None:
@@ -286,7 +328,11 @@ def _sync_one(
             unsupported=True,
         )
 
-    if stored and modified_times_match(stored.modified_time, item.modified_time):
+    if (
+        stored
+        and stored.has_chunks
+        and modified_times_match(stored.modified_time, item.modified_time)
+    ):
         return _Outcome("skipped", label)
 
     try:

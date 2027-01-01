@@ -212,10 +212,14 @@ def test_ingest_bytes_skips_unchanged_knowledge() -> None:
     digest = content_hash(payload)
 
     class Existing:
-        def table(self, _name: str) -> Existing:
+        def __init__(self) -> None:
+            self._table = ""
+
+        def table(self, name: str) -> Existing:
+            self._table = name
             return self
 
-        def select(self, *_args: Any) -> Existing:
+        def select(self, *_args: Any, **_kwargs: Any) -> Existing:
             return self
 
         def eq(self, *_args: Any) -> Existing:
@@ -225,6 +229,10 @@ def test_ingest_bytes_skips_unchanged_knowledge() -> None:
             return self
 
         def execute(self) -> Result:
+            if self._table == "chunks":
+                result = Result([{"id": "chunk-1"}])
+                result.count = 1
+                return result
             return Result(
                 [
                     {
